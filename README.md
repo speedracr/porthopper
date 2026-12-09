@@ -105,3 +105,7 @@ Stop the API and run `npm run db:init` to apply the customer provisioning migrat
 The OAuth client needs `customer-management-read` for reconciliation and `customer-management-write` for creation. In Admin, open an unmapped fictional customer with a `.example` email and choose **Create in Instellix**. Verify the staging target, enter synthetic invoice contact and address fields, and choose **Create customer**. Confirm that the saved reference matches the customer in the Instellix staging portal. Do not expose the unauthenticated local Admin or API beyond localhost.
 
 The first submission snapshots the invoice details locally. If the result is uncertain, use **Resume Instellix creation** on the customer page; it reuses that snapshot rather than sending edited values. A conflicting identifier is not linked automatically. This increment does not update existing billing customers or activate live usage submission.
+
+### Admin branding
+
+Place `logo.png`, `favicon-32.png` (32×32), and `favicon-512.png` (512×512) in `apps/admin/public/`. The sidebar displays the square logo at 36×36 and keeps the anchor icon if the logo is missing. Refresh the browser after replacing the files; favicons may be cached.

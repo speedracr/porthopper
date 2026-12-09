@@ -1,5 +1,5 @@
 import { Anchor, LayoutDashboard, ReceiptText, Settings, Ship, Users } from "lucide-react";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, createRoutesFromElements, isRouteErrorResponse, Link, NavLink, Outlet, Route, RouterProvider, useLoaderData, useRouteError } from "react-router";
 import { ResizableTableHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useTableWidths } from "./components/ui/table";
@@ -20,14 +20,24 @@ const navigation = [
   { to: "/configuration", title: "Configuration", icon: Settings },
 ];
 
+function BrandMark() {
+  const [unavailable, setUnavailable] = useState(false);
+  return unavailable ? (
+    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white">
+      <Anchor size={18} aria-hidden="true" />
+    </span>
+  ) : (
+    <img alt="" width={512} height={512} className="size-9 shrink-0 object-contain"
+      src={`${import.meta.env.BASE_URL}logo.png`} onError={() => setUnavailable(true)} />
+  );
+}
+
 function Shell() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[14.5rem_minmax(0,1fr)]">
       <aside className="border-b bg-sidebar px-4 py-5 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
         <Link to="/" className="mb-7 flex w-fit items-center gap-3 rounded-md px-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-primary text-white">
-            <Anchor size={18} aria-hidden="true" />
-          </span>
+          <BrandMark />
           <span className="text-sm font-semibold tracking-tight">Port Hopper</span>
         </Link>
         <nav aria-label="Main navigation" className="flex gap-1 overflow-x-auto md:flex-col">
