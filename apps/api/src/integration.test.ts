@@ -241,3 +241,54 @@ test("GET route returns the last successful check without making requests", asyn
     assert.equal(requests, 2);
   } finally { db.close(); await http.close(); }
 });
+
+test("staging customer provisioning recovers a committed request after interruption without a second create", async () => {
+  const db = new DatabaseSync(":memory:");
+  let creates = 0;
+  let remote: Record<string, unknown> | undefined;
+  const http = await server(async (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/synthetic-realm/oauth2/token") return void res.end(JSON.stringify(token));
+    assert.equal(req.headers.authorization, "Bearer synthetic-token");
+    if (req.method === "GET") {
+      assert.equal(req.url, "/v2/customers/test-workspace-CUS-1002");
+      return void (remote ? res.end(JSON.stringify(remote)) : res.writeHead(404).end());
+    }
+    assert.equal(req.method, "POST");
+    assert.equal(req.url, "/v2/customers");
+    assert.equal(req.headers["content-type"], "application/json");
+    creates++;
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    remote = JSON.parse(Buffer.concat(chunks).toString());
+    req.socket.destroy();
+  });
+  try {
+    initializeDatabase(db);
+    const path = "/api/admin/customers/CUS-1002/instellix";
+    const body = { firstname: "Test", lastname: "Player", street: "Fixture Road", streetNo: "1", city: "Example City", zip: "ZZ1 1ZZ" };
+    const request = (app: ReturnType<typeof createApp>, data: object) => app.request(path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+    });
+    assert.equal((await request(createApp(db, undefined, { env: {} }), body)).status, 403);
+    const options = { allowLoopbackHttpForTests: true, env: {
+      ...env(http.origin), INSTELLIX_STAGING_CUSTOMER_CREATE_APPROVED: "true", INSTELLIX_CUSTOMER_NAMESPACE: "test-workspace",
+    } };
+    const failed = await request(createApp(db, undefined, options), body);
+    assert.equal(failed.status, 502);
+    assert.doesNotMatch(await failed.text(), /Fixture Road|synthetic-token/);
+    assert.equal(creates, 1);
+    assert.deepEqual(remote, {
+      ident: "test-workspace-CUS-1002", customerType: "B2C", addresses: [{ ...body,
+        addressIdent: (remote?.addresses as { addressIdent: string }[])[0].addressIdent,
+        addressType: "INVOICE", email: "oliver.bennett@players.porthopper.example", country: "GB",
+      }],
+    });
+    const app = createApp(db, undefined, options);
+    assert.equal((await request(app, {})).status, 200);
+    assert.equal((await request(app, {})).status, 200);
+    assert.equal(creates, 1);
+    const customer = await (await app.request("/api/customers/CUS-1002")).json();
+    assert.equal(customer.instellixCustomerReference, "test-workspace-CUS-1002");
+  } finally { db.close(); await http.close(); }
+});

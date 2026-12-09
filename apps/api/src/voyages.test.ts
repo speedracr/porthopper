@@ -29,7 +29,7 @@ test("upgrades a Step 5 database without changing existing voyages", async () =>
     initializeDatabase(db);
     const request = client(createApp(db, { allowTestVoyages: true }));
     const voyage = await request("admin/voyages/test", 201, "POST", { ...selection, durationSeconds: 60 });
-    db.exec("DROP TABLE usage_attempts; DROP TABLE usage_submissions; PRAGMA user_version = 4");
+    db.exec("DROP TABLE customer_provisioning; DROP TABLE usage_attempts; DROP TABLE usage_submissions; PRAGMA user_version = 4");
     initializeDatabase(db);
     const upgraded = client(createApp(db));
     assert.deepEqual(await upgraded(`voyages/${voyage.id}`, 200), voyage);
@@ -41,7 +41,7 @@ test("upgrades preliminary usage snapshots to seconds and persisted timestamps",
   const db = new DatabaseSync(":memory:");
   try {
     initializeDatabase(db);
-    db.exec("DROP TABLE usage_attempts; DROP TABLE usage_submissions");
+    db.exec("DROP TABLE customer_provisioning; DROP TABLE usage_attempts; DROP TABLE usage_submissions");
     db.exec(readFileSync(new URL("../migrations/005-usage.sql", import.meta.url), "utf8"));
     db.prepare(`INSERT INTO voyages (id, playerId, playerName, billingCountry, portId, portName, performanceCountry,
       vesselId, vesselName, productKey, startedAtMs, endedAtMs, isTest)

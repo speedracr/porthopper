@@ -173,7 +173,30 @@ export function createIntegration(options: IntegrationOptions = {}) {
     return { ...completed, trace: completed.trace.map((entry) => ({ ...entry })) };
   }
 
+  const staging = "https://api.isx-stage-westeurope.instellix.io";
+  const namespace = env.INSTELLIX_CUSTOMER_NAMESPACE ?? "";
+  const customerCreationEnabled = mode === "live" && !blocked &&
+    (origin === staging || options.allowLoopbackHttpForTests === true) &&
+    env.INSTELLIX_STAGING_CUSTOMER_CREATE_APPROVED === "true" && /^[a-zA-Z0-9_-]{8,40}$/.test(namespace);
+
+  async function customerRequest(path: string, payload?: object) {
+    if (!customerCreationEnabled) throw new IntegrationFailure("Staging customer creation is disabled.");
+    const accessToken = await getToken([]);
+    const response = await fetch(`${origin}${path}`, {
+      method: payload ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(options.timeoutMs ?? 5000),
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json", ...(payload && { "Content-Type": "application/json" }) },
+      ...(payload && { body: JSON.stringify(payload) }),
+    });
+    if (response.status === 401) token = undefined;
+    if (response.status === (payload ? 201 : 200)) return { status: response.status, data: await response.json() as unknown };
+    void response.body?.cancel().catch(() => {});
+    return { status: response.status, data: null };
+  }
+
   return {
+    customerCreation: customerCreationEnabled ? { origin, namespace, target: `${origin}/${realm}` } : null,
+    findProvisionedCustomer: (ident: string) => customerRequest(`/v2/customers/${encodeURIComponent(ident)}`),
+    createBillingCustomer: (payload: object) => customerRequest("/v2/customers", payload),
     status: () => snapshot(),
     async check(): Promise<IntegrationStatus> {
       if (state.status === "disabled") return snapshot();

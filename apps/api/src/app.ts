@@ -6,6 +6,7 @@ import { registerCatalogRoutes } from "./catalog.ts";
 import { registerVoyageRoutes } from "./voyages.ts";
 
 import { createIntegration, type IntegrationOptions } from "./integration.ts";
+import { registerCustomerProvisioning } from "./customer-provisioning.ts";
 
 export function createApp(db: DatabaseSync, voyageOptions?: Parameters<typeof registerVoyageRoutes>[2], integrationOptions?: IntegrationOptions) {
   db.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON");
@@ -93,6 +94,7 @@ export function createApp(db: DatabaseSync, voyageOptions?: Parameters<typeof re
   app.put("/api/customers/:id", (c) => saveCustomer(c, c.req.param("id")));
 
   const integration = createIntegration(integrationOptions);
+  registerCustomerProvisioning(app, db, integration);
   app.get("/api/admin/integration", (c) => c.json(integration.status()));
   app.post("/api/admin/integration/check", async (c) => c.json(await integration.check()));
 

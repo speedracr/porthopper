@@ -2,26 +2,20 @@
 
 ## Current state
 
-Steps 1–6 remain functional: persistent player/catalog/voyage management, historical sessions, precise usage snapshots, mock submission, safe retries, and conservative unknown-outcome handling.
+Steps 1–6 provide persistent customer, catalog and voyage management, historical sessions, measured usage snapshots, and mock usage submission with safe retries and conservative unknown-outcome handling.
 
-Latest increment: **Step 7A — inspectable connection trace**.
+Step 7A provides a local Admin connectivity check and sanitized trace. The user confirmed staging connectivity after the OAuth request changed to URL-encoded form data. Usage submission remains mock, even when the connectivity check is live.
 
-- Server-only environment configuration defaults to mock. Live checks require complete tenant settings and explicit connectivity approval.
-- OAuth client credentials use HTTP Basic authentication and a URL-encoded form. Tokens are cached in memory with expiry skew; concurrent checks share one operation.
-- An explicit Admin check calls only `GET /v2/translation-locales` with `tenant-management-read`. Redirects are rejected; requests have timeouts and no automatic retries.
-- Configuration shows mode, connection status, last success, and sanitized errors identifying the failing stage (authentication or read-only check) and upstream HTTP status. A JSON trace shows each attempted request's method, path template, HTTP status, duration, outcome, and validated upstream error UUID when available. Raw bodies, headers, credentials, and tenant-specific URLs are never returned.
-- Usage submission remains mock even when connectivity mode is live.
+Latest increment: **Step 7M.1 — local MCP proof of concept**. The official SDK serves three read-only stdio tools for listing customers, getting a customer by ID, and listing recent voyages with submission status. The server opens the existing SQLite database read-only and requires explicit opt-in for authorized fictional data. It exposes minimal fields and does not start the API, use Instellix credentials, or make network requests. Client configuration and verification are in the README.
 
 ## Verification
 
-20 API tests passed, including real loopback HTTP simulations of OAuth, caching/renewal, concurrency, failure classification, redirects, timeouts, and sanitization. API/Admin TypeScript checks, Admin production build, and whitespace checks passed. No browser visual verification performed.
+MCP tests cover startup opt-in, stdio tool discovery, persisted records, filtering, and input errors using a temporary SQLite database. Workspace type checks and the existing API tests passed.
 
-## Limitations and decisions
+## Latest: staging customer creation
 
-No live tenant requests were made by the agent. A staging OAuth HTTP 415 was reproduced locally with a server rejecting multipart. The adapter now matches the working Postman URL-encoded request; staging verification is pending. Approval and tenant compatibility are not independently verified. Live connectivity remains disabled by default. Configure secrets outside Git using the README variable list; `.env` files are not automatically loaded. Status and tokens reset on restart.
+Unmapped Admin customers can provision a fictional B2C billing customer on the approved staging origin. A separate write flag and database-specific namespace are required. The server persists the original invoice request and stable identifier before creation. On retry it checks the exact identifier and verifies the invoice address identifier before accepting an existing remote record. The local mapping is never overwritten. Mock usage and MCP are unchanged.
 
-The application remains local and unauthenticated. No live usage, synchronization, invoices, payments, background jobs, or gameplay changes were added. Existing unknown usage outcomes still require future reconciliation.
+21 API tests passed, including a simulated upstream commit followed by a connection drop and successful reconciliation without a second create. Workspace type checks and the Admin build passed. No live write or portal check was performed by the agent. Verify staging write scope and response compatibility using the README procedure.
 
-## Next increment
-
-**Step 7B:** agree its scope and required tenant mappings/permissions before implementation. Do not enable live operations until approval and tenant compatibility are confirmed.
+Next: verify one fictional customer in staging, then allow selecting one existing contract for that mapped customer. Customer updates, general linking, and live usage remain separate increments.

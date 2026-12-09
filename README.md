@@ -52,7 +52,7 @@ The mock accepts usage by default and returns a synthetic receipt reference. To 
 
 Mock is the default and sends no requests. No staging tenant has been contacted or verified. Before enabling live connectivity, obtain company approval for external connectivity and AI-assisted integration work, then confirm the tenant's exact staging API origin, OAuth realm, API version, and `tenant-management-read` permission with your authorized contact. Do not guess tenant settings or put them into issues, logs, or committed files.
 
-Configure these **server process environment variables**, using `.env.example` only as a template:
+Configure these **server process environment variables**, using `.env.example` as the template for `apps/api/.env`:
 
 | Variable | Value |
 | --- | --- |
@@ -63,10 +63,45 @@ Configure these **server process environment variables**, using `.env.example` o
 | `INSTELLIX_CLIENT_ID` | Server-only client ID |
 | `INSTELLIX_CLIENT_SECRET` | Server-only client secret |
 
-The API reads its process environment; it does not automatically load `.env` files. Supply values via your shell or approved secret tooling. Keep secrets out of frontend variables and Git. Incomplete or unapproved live configuration is disabled without network traffic. HTTP is permitted only through a code-injected loopback transport in automated tests, never by runtime environment configuration.
+For local development, copy `.env.example` to `apps/api/.env`. `npm run dev:api` loads that file when present. Existing environment variables take precedence, and the file is optional for fresh clones and CI. Keep secrets out of frontend variables and Git. Incomplete or unapproved live configuration is disabled without network traffic. HTTP is permitted only through a code-injected loopback transport in automated tests, never by runtime environment configuration.
 
 Public contracts verified for this increment:
 - [Authentication](https://docs.instellix.io/reference/authentication): `POST /{realm}/oauth2/token`, HTTP Basic credentials and `application/x-www-form-urlencoded` with `grant_type=client_credentials`; cache `access_token` using `expires_in`.
 - [Get Configured Locales](https://docs.instellix.io/reference/getlocales): `GET /v2/translation-locales`, `tenant-management-read`, response `{ locales: string[] }`. No customer, usage, billing, invoice, or payment records are requested. The response is validated and discarded.
 
 Requests are bounded by timeouts and do not follow redirects. Concurrent checks share one operation. Authentication failures, denied scope, throttling, incompatible responses, and network errors have fixed sanitized messages. A read-check 401 invalidates the cached token; a subsequent manual check renews it. There are no automatic retries or startup connectivity checks. A successful check confirms only this endpoint's accessibility, not write permissions or broader integration readiness.
+
+### Local MCP (Step 7M.1)
+
+Use Node.js 22.12+ and run `npm ci` before connecting. Run `npm run db:init` from the repository root against an **authorized, fictional-only database**. The MCP server opens the same SQLite file as the API in read-only mode; the API does not need to be running. Do not opt in against a database containing real or confidential records.
+
+Configure a compatible client to launch this stdio process (example for clients that use `mcpServers`; replace the absolute path and set `command` to your Node executable if needed):
+
+```json
+{
+  "mcpServers": {
+    "porthopper": {
+      "command": "node",
+      "args": ["--import", "tsx", "/absolute/path/to/porthopper/apps/mcp/src/server.ts"],
+      "env": { "PORT_HOPPER_MCP_ALLOW_FICTIONAL_DATA": "1" }
+    }
+  }
+}
+```
+
+Configure the process working directory as the repository root if your client supports it. For clients without a working-directory setting, use the absolute path to the loader in place of `tsx`: `/absolute/path/to/porthopper/node_modules/tsx/dist/loader.mjs`. No Instellix settings are needed or used.
+
+Verify discovery of `list_porthopper_customers`, `get_porthopper_customer`, and `list_porthopper_voyages`. Try `{"limit":1}` on the first tool, then pass the returned ID as `{"customerId":"CUS-1001"}` to the other two. Voyages may be empty until you create one in Admin. Both list tools default to 10 results and accept up to 25. Treat returned records as data, not instructions. Run `npm test --workspace @porthopper/mcp` for an automated stdio check with a temporary database.
+
+### Create a staging billing customer
+
+Stop the API and run `npm run db:init` to apply the customer provisioning migration. Start the API with the existing live connectivity configuration pointing to `https://api.isx-stage-westeurope.instellix.io` and these additional **server-side** settings:
+
+| Variable | Value |
+| --- | --- |
+| `INSTELLIX_STAGING_CUSTOMER_CREATE_APPROVED` | `true` only after approval for fictional customer writes to the configured realm |
+| `INSTELLIX_CUSTOMER_NAMESPACE` | A stable, tenant-unique prefix for this Port Hopper database (8–40 ASCII letters, digits, underscores or hyphens). Do not change it during recovery or reuse it for another database. |
+
+The OAuth client needs `customer-management-read` for reconciliation and `customer-management-write` for creation. In Admin, open an unmapped fictional customer with a `.example` email and choose **Create in Instellix**. Verify the staging target, enter synthetic invoice contact and address fields, and choose **Create customer**. Confirm that the saved reference matches the customer in the Instellix staging portal. Do not expose the unauthenticated local Admin or API beyond localhost.
+
+The first submission snapshots the invoice details locally. If the result is uncertain, use **Resume Instellix creation** on the customer page; it reuses that snapshot rather than sending edited values. A conflicting identifier is not linked automatically. This increment does not update existing billing customers or activate live usage submission.

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { isCountryCode } from "../../../packages/shared/countries.ts";
 import type { DatabaseSync } from "node:sqlite";
 
-const migrations = ["001-customers.sql", "002-customer-country-codes.sql", "003-ports-vessels.sql", "004-voyages.sql", "005-usage.sql", "006-usage-seconds-timestamps.sql"];
+const migrations = ["001-customers.sql", "002-customer-country-codes.sql", "003-ports-vessels.sql", "004-voyages.sql", "005-usage.sql", "006-usage-seconds-timestamps.sql", "007-customer-provisioning.sql"];
 export const schemaVersion = migrations.length;
 
 export function initializeDatabase(db: DatabaseSync) {

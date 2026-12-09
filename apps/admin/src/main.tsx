@@ -5,6 +5,7 @@ import { createBrowserRouter, createRoutesFromElements, isRouteErrorResponse, Li
 import { ResizableTableHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useTableWidths } from "./components/ui/table";
 import { loadCustomer, loadCustomers, saveCustomer } from "./customer-api";
 import { CustomerForm, EditCustomer } from "./customer-form";
+import { InstellixCustomer } from "./instellix-customer";
 import { countryName } from "../../../packages/shared/countries";
 import { catalogRoutes, Configuration } from "./catalog";
 import { voyageRoutes } from "./voyages";
@@ -162,6 +163,7 @@ function CustomerDetail() {
           </div>
         )}
       </dl>
+      {!customer.instellixCustomerReference && <InstellixCustomer key={customer.id} customer={customer} />}
       <section aria-labelledby="customer-voyages" className="mt-9">
         <h2 id="customer-voyages">Voyages</h2>
         <p className="table-panel empty-state mt-3">No voyages to display</p>
